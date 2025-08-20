@@ -1,0 +1,9 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: rick-morty
+resources:
+  - namespace.yaml
+  - release.yaml
+  - external-secrets.yaml
+  - rbac.yaml
+  - certificate.yaml

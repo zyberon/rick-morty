@@ -1,0 +1,12 @@
+fastapi
+uvicorn[standard]
+httpx[http2]
+SQLAlchemy>=1.4
+asyncpg
+pydantic
+alembic
+tenacity
+python-dotenv
+pydantic-settings
+redis>=4.2.0
+aiolimiter

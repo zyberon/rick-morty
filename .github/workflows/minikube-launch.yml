@@ -1,0 +1,110 @@
+name: Launch Minikube Cluster and Install Tools
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_launch_cluster:
+        description: "Run job: Launch Minikube Cluster?"
+        required: true
+        default: "false"
+        type: choice
+        options: ["true","false"]
+      run_install_tools:
+        description: "Run job: Install Helm & Flux?"
+        required: true
+        default: "false"
+        type: choice
+        options: ["true","false"]
+
+jobs:
+  launch-cluster:
+    name: Launch Minikube Cluster
+    runs-on: self-hosted
+    if: ${{ github.event.inputs.run_launch_cluster == 'true' }}
+    steps:
+      - name: Start Minikube Cluster (if not running)
+        run: |
+          set -euo pipefail
+          if ! minikube status -p rick-morty-cluster &> /dev/null; then
+            echo "-> Minikube cluster not found. Starting a new one..."
+            minikube start --nodes=3 --driver=docker --profile=rick-morty-cluster
+          else
+            echo "-> Minikube cluster 'rick-morty-cluster' is already running. Skipping start."
+          fi
+          echo "-> Current cluster nodes:"
+          kubectl get nodes -o wide
+
+  install-applications:
+    name: Install Helm, Flux CLI and CRDs
+    runs-on: self-hosted
+    needs: launch-cluster
+    if: always() && github.event.inputs.run_install_tools == 'true'
+    steps:
+      - name: Ensure Minikube is running and set context
+        run: |
+          set -euo pipefail
+          if ! minikube status -p rick-morty-cluster &> /dev/null; then
+            echo "ERROR: Minikube 'rick-morty-cluster' is not running. Run the 'Launch Minikube Cluster' job first."
+            exit 1
+          fi
+          kubectl config use-context rick-morty-cluster
+
+
+      - name: Install Helm CLI
+        run: |
+          set -euo pipefail
+          echo "-> Installing Helm CLI..."
+          curl -fsSL -o get_helm.sh https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3
+          chmod 700 get_helm.sh
+          ./get_helm.sh
+          helm version
+
+      - name: Install Flux CLI
+        run: |
+          set -euo pipefail
+          echo "-> Installing Flux CLI..."
+          curl -s https://fluxcd.io/install.sh | sudo bash
+          flux --version
+
+      - name: Install  CRDS
+        run: |
+          set -euo pipefail
+          echo "-> Installing ESO CRDS..."
+          kubectl apply -f https://github.com/external-secrets/external-secrets/releases/download/v0.19.2/external-secrets.yaml --server-side
+
+          echo "-> Installing cert-manager CRDS..."
+          kubectl apply -f https://github.com/cert-manager/cert-manager/releases/latest/download/cert-manager.crds.yaml
+
+      - name: Bootstrap Flux with GitHub token
+        env:
+          GITHUB_TOKEN: ${{ secrets.DEPLOY_TOKEN }}
+          GITHUB_USER: ${{ secrets.DEPLOY_USER }}
+        run: |
+          set -euo pipefail
+          
+          echo "-> Bootstrapping Flux using the private repository..."
+          flux bootstrap github \
+            --version=v2.6.4 \
+            --owner=${GITHUB_USER} \
+            --repository=rick-morty-api-cluster \
+            --branch="main" \
+            --path=./k8s/cluster/prod-ram \
+            --token-auth \
+            --personal
+
+      - name: Create dockerhub secret
+        env:
+          USERNAME_DOCKERHUB: ${{ secrets.DOCKER_USERNAME }}
+          PASSWORD_DOCKERHUB: ${{ secrets.DOCKER_PASSWORD }}
+          EMAIL_DOCKERHUB: ${{ secrets.DOCKER_EMAIL }}
+        run: |
+          set -euo pipefail
+          echo "-> Creating dockerhub secret..."
+          kubectl get secret dockerhub-secret &>/dev/null && \
+          kubectl delete secret dockerhub-secret
+
+          kubectl create secret docker-registry dockerhub-secret \
+            --docker-server=https://index.docker.io/v1/ \
+            --docker-username=${USERNAME_DOCKERHUB} \
+            --docker-password=${PASSWORD_DOCKERHUB} \
+            --docker-email=${EMAIL_DOCKERHUB}

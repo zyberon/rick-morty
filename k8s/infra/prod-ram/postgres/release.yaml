@@ -1,0 +1,41 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: postgres
+  namespace: postgres
+spec:
+  interval: 5m
+  chartRef:
+    kind: OCIRepository
+    name: postgres
+    namespace: flux-system
+  install:
+    remediation:
+      retries: 5
+  upgrade:
+    remediation:
+      retries: 5
+      remediateLastFailure: true
+
+  values:
+    global:
+      storageClass: standard
+    
+    auth:
+      username: "ram"
+      existingSecret: "postgres-credentials"
+      secretKeys:
+        adminPasswordKey: "adminPasswordKey"
+        userPasswordKey: "userPasswordKey"
+        
+    primary:
+      initdb:
+        scripts:
+          ram.sql: |
+            CREATE DATABASE ram;
+            
+    serviceAccount:
+      create: true
+      automountServiceAccountToken: false
+    volumePermissions: 
+      enabled: true

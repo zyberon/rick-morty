@@ -1,0 +1,91 @@
+
+replicaCount: 1
+
+
+image:
+  repository: zyberon/rick-morty-api
+  tag: 3.0.3 
+  pullPolicy: Always
+imagePullSecrets:
+  - name: dockerhub-secret
+
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  automount: false
+  annotations: {}
+  name: "default-rick-morty-sa"
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext: {}
+#   runAsUser: 1000
+#   runAsGroup: 3000
+#   fsGroup: 2000
+#   runAsNonRoot: true
+
+
+securityContext: {}
+#   allowPrivilegeEscalation: false
+#   capabilities:
+#     drop:
+#       - ALL
+  #readOnlyRootFilesystem: true
+
+service:
+  type: ClusterIP
+  port: 8000
+
+ingress:
+  enabled: true
+  className: ""
+  annotations: {}
+  hosts:
+    - host: rick-morty.local
+      paths:
+        - path: /
+          pathType: ImplementationSpecific
+  tls: []
+
+serviceAccountName:  "default-rick-morty-sa"
+
+resources: {}
+livenessProbe:
+  httpGet:
+    path: /healthcheck
+    port: http
+  periodSeconds: 20  
+  initialDelaySeconds: 15
+readinessProbe:
+  httpGet:
+    path: /healthcheck
+    port: http
+  periodSeconds: 20  
+  initialDelaySeconds: 15
+envFrom:
+  secrets:
+    - name: rick-secrets
+autoscaling:
+  enabled: true
+  minReplicas: 1
+  maxReplicas: 100
+  targetCPUUtilizationPercentage: 80
+  targetMemoryUtilizationPercentage: 80
+
+volumes: []
+
+
+volumeMounts: []
+
+nodeSelector: {}
+
+tolerations: []
+
+affinity: {}
+networkPolicy:
+  name: ""
+  egress: []
+  ingress: []

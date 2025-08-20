@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: "{{ include "rick-sanchez-chart.fullname" . }}-test-connection"
+  labels:
+    {{- include "rick-sanchez-chart.labels" . | nindent 4 }}
+  annotations:
+    "helm.sh/hook": test
+spec:
+  containers:
+    - name: wget
+      image: busybox
+      command: ['wget']
+      args: ['{{ include "rick-sanchez-chart.fullname" . }}:{{ .Values.service.port }}']
+  restartPolicy: Never
